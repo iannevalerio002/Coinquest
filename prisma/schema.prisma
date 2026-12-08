@@ -1,0 +1,42 @@
+generator client { provider = "prisma-client-js" }
+datasource db { provider = "sqlite" url = env("DATABASE_URL") }
+
+enum Role { CUSTOMER ADMIN }
+enum OrderStatus { PENDING_PAYMENT PAYMENT_CONFIRMED PROCESSING COMPLETED FAILED CANCELLED REFUNDED }
+enum TransactionKind { TOP_UP MERCHANDISE }
+
+model User {
+  id String @id @default(cuid())
+  email String @unique
+  username String @unique
+  passwordHash String
+  role Role @default(CUSTOMER)
+  status String @default("ACTIVE")
+  createdAt DateTime @default(now())
+  profile UserProfile?
+  loyalty LoyaltyAccount?
+  transactions Transaction[]
+  redemptions RewardRedemption[]
+  merchOrders MerchandiseOrder[]
+  auditLogs AuditLog[]
+}
+model UserProfile { id String @id @default(cuid()); userId String @unique; fullName String; contactNumber String?; avatarUrl String?; user User @relation(fields:[userId], references:[id], onDelete: Cascade) }
+model Game { id String @id @default(cuid()); slug String @unique; name String; description String; logoPath String; coverPath String; currencyName String; isActive Boolean @default(true); fields GameAccountField[]; denominations GameDenomination[]; transactions Transaction[] }
+model GameAccountField { id String @id @default(cuid()); gameId String; label String; key String; required Boolean @default(true); game Game @relation(fields:[gameId], references:[id], onDelete: Cascade) }
+model GameDenomination { id String @id @default(cuid()); gameId String; amountLabel String; bonusLabel String?; price Int; isActive Boolean @default(true); game Game @relation(fields:[gameId], references:[id], onDelete: Cascade); transactionItems TransactionItem[] }
+model PaymentMethod { id String @id @default(cuid()); name String; logoPath String?; isActive Boolean @default(true); paymentRecords PaymentRecord[] }
+model Transaction { id String @id @default(cuid()); orderRef String @unique; userId String; gameId String?; kind TransactionKind; status OrderStatus @default(PENDING_PAYMENT); subtotal Int; fees Int @default(0); total Int; createdAt DateTime @default(now()); user User @relation(fields:[userId], references:[id]); game Game? @relation(fields:[gameId], references:[id]); items TransactionItem[]; payment PaymentRecord?; loyalty LoyaltyTransaction?; notes AuditLog[] }
+model TransactionItem { id String @id @default(cuid()); transactionId String; denominationId String?; itemName String; quantity Int @default(1); unitPrice Int; transaction Transaction @relation(fields:[transactionId], references:[id], onDelete: Cascade); denomination GameDenomination? @relation(fields:[denominationId], references:[id]) }
+model PaymentRecord { id String @id @default(cuid()); transactionId String @unique; methodId String; status String @default("PENDING"); providerReference String?; confirmedAt DateTime?; transaction Transaction @relation(fields:[transactionId], references:[id], onDelete: Cascade); method PaymentMethod @relation(fields:[methodId], references:[id]) }
+model LoyaltyAccount { id String @id @default(cuid()); userId String @unique; points Int @default(0); tierId String?; user User @relation(fields:[userId], references:[id], onDelete: Cascade); tier MembershipTier? @relation(fields:[tierId], references:[id]); ledger LoyaltyTransaction[] }
+model LoyaltyTransaction { id String @id @default(cuid()); accountId String; transactionId String? @unique; type String; points Int; reason String; createdAt DateTime @default(now()); account LoyaltyAccount @relation(fields:[accountId], references:[id]); source Transaction? @relation(fields:[transactionId], references:[id]) }
+model MembershipTier { id String @id @default(cuid()); name String @unique; minimumPoints Int; benefits String; accounts LoyaltyAccount[] }
+model Reward { id String @id @default(cuid()); name String; description String; pointsCost Int; availability Int @default(-1); isActive Boolean @default(true); redemptions RewardRedemption[] }
+model RewardRedemption { id String @id @default(cuid()); userId String; rewardId String; pointsSpent Int; status String @default("ISSUED"); createdAt DateTime @default(now()); user User @relation(fields:[userId], references:[id]); reward Reward @relation(fields:[rewardId], references:[id]) }
+model MerchandiseCategory { id String @id @default(cuid()); name String @unique; products MerchandiseProduct[] }
+model MerchandiseProduct { id String @id @default(cuid()); categoryId String; name String; description String; price Int; stock Int; imagePath String; isActive Boolean @default(true); category MerchandiseCategory @relation(fields:[categoryId], references:[id]); items MerchandiseOrderItem[]; inventory InventoryTransaction[] }
+model MerchandiseOrder { id String @id @default(cuid()); orderRef String @unique; userId String; status OrderStatus @default(PENDING_PAYMENT); total Int; createdAt DateTime @default(now()); user User @relation(fields:[userId], references:[id]); items MerchandiseOrderItem[] }
+model MerchandiseOrderItem { id String @id @default(cuid()); orderId String; productId String; quantity Int; unitPrice Int; order MerchandiseOrder @relation(fields:[orderId], references:[id], onDelete: Cascade); product MerchandiseProduct @relation(fields:[productId], references:[id]) }
+model InventoryTransaction { id String @id @default(cuid()); productId String; quantity Int; type String; reason String; createdAt DateTime @default(now()); product MerchandiseProduct @relation(fields:[productId], references:[id]) }
+model Promotion { id String @id @default(cuid()); code String @unique; description String; discountType String; discountValue Int; startsAt DateTime; endsAt DateTime; isActive Boolean @default(true) }
+model AuditLog { id String @id @default(cuid()); userId String?; transactionId String?; action String; reason String?; metadata String?; createdAt DateTime @default(now()); user User? @relation(fields:[userId], references:[id]); transaction Transaction? @relation(fields:[transactionId], references:[id]) }
