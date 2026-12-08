@@ -11,6 +11,8 @@ npm run dev
 
 Then open `http://127.0.0.1:5173/` (or the alternate port shown in the terminal). If the port is already in use, Vite automatically selects the next available port. Stop the server with `Ctrl+C`.
 
+Important: do not double-click `index.html` or open it with a `file:///` URL. The page will be blank because React and Vite modules must be served by the development server. Always run `npm run dev` first and open the `http://127.0.0.1:PORT/` URL printed in the terminal.
+
 Useful checks:
 
 ```bash
